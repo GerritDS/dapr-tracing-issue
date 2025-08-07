@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>File Upload App</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .container {
+            text-align: center;
+        }
+        .upload-area {
+            border: 2px dashed #ccc;
+            border-radius: 8px;
+            padding: 40px;
+            margin: 20px 0;
+            background-color: #f9f9f9;
+        }
+        .upload-area:hover {
+            border-color: #007bff;
+            background-color: #f0f8ff;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 10px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .file-list {
+            margin-top: 20px;
+            text-align: left;
+        }
+        .upload-results {
+            margin-top: 20px;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 8px;
+            color: white;
+            text-align: center;
+        }
+        .stats-container {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 15px;
+        }
+        .stat-box {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 15px;
+            border-radius: 6px;
+            flex: 1;
+            margin: 0 10px;
+        }
+        .stat-number {
+            font-size: 2em;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        .stat-label {
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+        .extensions-list {
+            margin-top: 15px;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <!-- React CDN -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <!-- Babel for JSX transformation -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <script type="text/babel">
+        const { useState } = React;
+
+        function FileUploadApp() {
+            const [selectedFiles, setSelectedFiles] = useState([]);
+            const [uploadStatus, setUploadStatus] = useState('');
+            const [uploadResults, setUploadResults] = useState(null);
+
+            const handleFileSelect = (event) => {
+                const files = Array.from(event.target.files);
+                setSelectedFiles(files);
+                setUploadStatus('');
+                setUploadResults(null);
+            };
+
+            const handleDrop = (event) => {
+                event.preventDefault();
+                const files = Array.from(event.dataTransfer.files);
+                setSelectedFiles(files);
+                setUploadStatus('');
+                setUploadResults(null);
+            };
+
+            const handleDragOver = (event) => {
+                event.preventDefault();
+            };
+
+            const uploadFiles = async () => {
+                if (selectedFiles.length === 0) {
+                    setUploadStatus('Please select files first');
+                    return;
+                }
+
+                setUploadStatus('Uploading...');
+
+                try {
+                    const formData = new FormData();
+                    selectedFiles.forEach(file => {
+                        formData.append('files', file);
+                    });
+
+                    const response = await fetch('https://localhost:7283/files', {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    if (response.ok) {
+                        const responseData = await response.json();
+                        setUploadStatus('Files uploaded successfully!');
+                        setUploadResults(responseData);
+                        setSelectedFiles([]);
+                    } else {
+                        setUploadStatus('Upload failed. Please try again.');
+                        setUploadResults(null);
+                    }
+                } catch (error) {
+                    console.error('Upload error:', error);
+                    setUploadStatus('Upload failed. Please try again.');
+                    setUploadResults(null);
+                }
+            };
+
+            return (
+                <div className="container">
+                    <h1>File Upload Application</h1>
+
+                    <div
+                        className="upload-area"
+                        onDrop={handleDrop}
+                        onDragOver={handleDragOver}
+                    >
+                        <p>Drag & drop files here or click to select</p>
+                        <input
+                            type="file"
+                            multiple
+                            onChange={handleFileSelect}
+                            style={{ margin: '10px 0' }}
+                        />
+                    </div>
+
+                    {selectedFiles.length > 0 && (
+                        <div className="file-list">
+                            <h3>Selected Files:</h3>
+                            <ul>
+                                {selectedFiles.map((file, index) => (
+                                    <li key={index}>
+                                        {file.name} ({(file.size / 1024).toFixed(1)} KB)
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
+
+                    <button onClick={uploadFiles}>
+                        Upload Files
+                    </button>
+
+                    {uploadStatus && (
+                        <div style={{ marginTop: '20px', padding: '10px', backgroundColor: '#f0f0f0', borderRadius: '4px' }}>
+                            {uploadStatus}
+                        </div>
+                    )}
+
+                    {uploadResults && (
+                        <div className="upload-results">
+                            <h3>Upload Summary</h3>
+                            <div className="stats-container">
+                                <div className="stat-box">
+                                    <div className="stat-number">{uploadResults.fileCount}</div>
+                                    <div className="stat-label">Files Uploaded</div>
+                                </div>
+                                <div className="stat-box">
+                                    <div className="stat-number">{uploadResults.totalSizeMB}</div>
+                                    <div className="stat-label">Total Size (MB)</div>
+                                </div>
+                            </div>
+                            {uploadResults.extensions && uploadResults.extensions.length > 0 && (
+                                <div className="extensions-list">
+                                    <strong>File Types:</strong> {' '}
+                                    {uploadResults.extensions.map((ext, index) => (
+                                        <span key={index}>
+                                            {ext.extension} ({ext.count})
+                                            {index < uploadResults.extensions.length - 1 ? ', ' : ''}
+                                        </span>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        ReactDOM.render(<FileUploadApp />, document.getElementById('root'));
+    </script>
+</body>
+</html>
